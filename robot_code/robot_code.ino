@@ -340,16 +340,16 @@ void tunnelNavigationMode() {
   float rightDist = getRightDistance();
 
   // Calculate centering error
-  // Positive error = too close to right wall (need to go left)
-  // Negative error = too close to left wall (need to go right)
+  // Positive error = too close to left wall (need to go right)
+  // Negative error = too close to right wall (need to go left)
   float error = rightDist - leftDist;
 
   // Use PID to calculate correction for centering
   int correction = calculatePID(error * 100);  // Scale error for PID
 
   // Adjust motor speeds to stay centered between walls
-  int leftSpeed = tunnelSpeed - (correction / 100);
-  int rightSpeed = tunnelSpeed + (correction / 100);
+  int leftSpeed = tunnelSpeed + (correction / 100);
+  int rightSpeed = tunnelSpeed - (correction / 100);
 
   // Constrain speeds to safe range
   leftSpeed = constrain(leftSpeed, minSpeed, maxSpeed);
