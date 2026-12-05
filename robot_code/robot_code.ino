@@ -309,6 +309,12 @@ void checkForTunnel() {
   // Update last line seen time
   if (isLineDetected()) {
     lastLineSeenTime = millis();
+    return;  // Line is seen, no need to check for walls
+  }
+
+  // Only check for walls if line has been lost for more than 300ms
+  if (millis() - lastLineSeenTime <= 300) {
+    return;
   }
 
   // Get distances from both walls
@@ -318,11 +324,8 @@ void checkForTunnel() {
   // Check if both walls are detected (close proximity)
   bool bothWallsDetected = (leftDist < 30 && rightDist < 30);
 
-  // Check if line has been lost for more than 300ms
-  bool lineLost = (millis() - lastLineSeenTime > 300);
-
-  // Enter tunnel mode if both conditions met
-  if (bothWallsDetected && lineLost) {
+  // Enter tunnel mode if walls are detected and line is lost
+  if (bothWallsDetected) {
     // Switch to tunnel navigation
     currentState = 1;  // 1 = tunnel mode
 
