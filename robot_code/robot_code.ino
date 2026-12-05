@@ -26,7 +26,7 @@ const int motorLeftENB = 3;  // Left motor speed control (PWM)
 
 
 
-// ********CONFIGURATING  VARIABLES ****************
+// ========== CONFIGURATION VARIABLES ==========
 // Speed settings (0-255 range)
 int baseSpeed = 180;    // Base speed for straight line
 int maxSpeed = 255;     // Maximum speed
@@ -38,7 +38,7 @@ float kp = 25.0;  // Proportional gain
 float ki = 0.0;   // Integral gain
 float kd = 15.0;  // Derivative gain
 
-// **********VARIABLES FOR PID **********
+// ========== VARIABLES FOR PID ==========
 float lastError = 0;      // Previous error for derivative calculation
 float integralError = 0;  // Accumulated error for integral term
 
@@ -46,14 +46,14 @@ float integralError = 0;  // Accumulated error for integral term
 
 
 
-// ((((((((((((((((VARIABLE  OF STATE OF ))))))))))))))))
+// ========== STATE VARIABLE ==========
 
 // 0 = line following, 1 = tunnel navigation, 2 = line reacquisition
 
 int currentState = 0;
 
 
-// (((((((((THE MAIN CODE )))))))))
+// ========== MAIN CODE ==========
 
 void setup() {
   // put your setup code here, to run once:
@@ -106,11 +106,6 @@ void loop() {
 }
 
 // ========== MOTOR CONTROL FUNCTIONS ==========
-// Set individual motor speeds (-255 to +255)
-// Positive = forward, Negative = backward
-
-
-// ========== MOTOR CONTROL FUNCTIONS (CORRECTED) ==========
 
 // Set individual motor speeds (-255 to +255)
 // Positive = forward, Negative = backward
@@ -161,17 +156,17 @@ void moveForward(int speed) {
   setMotorSpeeds(speed, speed);
 }
 
-// Move backward at specified speed (bonus function)
+// Move backward at specified speed
 void moveBackward(int speed) {
   setMotorSpeeds(-speed, -speed);
 }
 
-// Turn in place - left (bonus function)
+// Turn in place - left
 void turnLeft(int speed) {
   setMotorSpeeds(-speed, speed);  // Left backward, right forward
 }
 
-// Turn in place - right (bonus function)
+// Turn in place - right
 void turnRight(int speed) {
   setMotorSpeeds(speed, -speed);  // Left forward, right backward
 }
