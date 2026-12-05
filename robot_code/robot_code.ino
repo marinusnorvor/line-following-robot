@@ -364,6 +364,8 @@ void tunnelNavigationMode() {
   setMotorSpeeds(leftSpeed, rightSpeed);
 }
 // ========== TUNNEL EXIT DETECTION ==========
+// Track when the line search started
+unsigned long searchStartTime = 0;
 
 void checkForTunnelExit() {
   // Get distances from both walls
@@ -380,6 +382,9 @@ void checkForTunnelExit() {
     // Reset PID for line following
     lastError = 0;
     integralError = 0;
+
+    // Start the search timer
+    searchStartTime = millis();
 
     Serial.println("TUNNEL EXIT - Searching for line");
   }
@@ -407,11 +412,6 @@ void lineReacquisitionMode() {
   moveForward(minSpeed);
 
   // Safety timeout: stop if line not found after 3 seconds
-  static unsigned long searchStartTime = 0;
-  if (searchStartTime == 0) {
-    searchStartTime = millis();  // Start timer on first call
-  }
-
   if (millis() - searchStartTime > 3000) {
     stopMotors();
     Serial.println("ERROR: Line not found after tunnel exit!");
