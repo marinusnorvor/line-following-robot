@@ -278,7 +278,8 @@ int calculatePID(float error) {
   // Total correction = sum of all three terms
   float correction = proportional + integral + derivative;
 
-  return (int)correction;
+  // Scale down and limit to motor range so it fits in an int
+  return (int)constrain(correction / 100.0, -255.0, 255.0);
 }
 // ========== LINE FOLLOWING MODE ==========
 void lineFollowingMode() {
@@ -291,8 +292,8 @@ void lineFollowingMode() {
   // Adjust motor speeds based on correction
   // If line is right (+correction), slow right motor to turn right
   // If line is left (-correction), slow left motor to turn left
-  int leftSpeed = baseSpeed + (correction / 100);
-  int rightSpeed = baseSpeed - (correction / 100);
+  int leftSpeed = baseSpeed + correction;
+  int rightSpeed = baseSpeed - correction;
 
   // Keep speeds within valid range
   leftSpeed = constrain(leftSpeed, minSpeed, maxSpeed);
@@ -339,6 +340,10 @@ void tunnelNavigationMode() {
   float leftDist = getLeftDistance();
   float rightDist = getRightDistance();
 
+  // Cap distances at 30 cm (no echo returns 999)
+  if (leftDist > 30) leftDist = 30;
+  if (rightDist > 30) rightDist = 30;
+
   // Calculate centering error
   // Positive error = too close to left wall (need to go right)
   // Negative error = too close to right wall (need to go left)
@@ -348,8 +353,8 @@ void tunnelNavigationMode() {
   int correction = calculatePID(error * 100);  // Scale error for PID
 
   // Adjust motor speeds to stay centered between walls
-  int leftSpeed = tunnelSpeed + (correction / 100);
-  int rightSpeed = tunnelSpeed - (correction / 100);
+  int leftSpeed = tunnelSpeed + correction;
+  int rightSpeed = tunnelSpeed - correction;
 
   // Constrain speeds to safe range
   leftSpeed = constrain(leftSpeed, minSpeed, maxSpeed);
