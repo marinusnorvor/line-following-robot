@@ -1,66 +1,63 @@
-//Analog pins for IR sensors array
+// IR sensor pins (left to right)
 
-const int irLeft2 = A0;   // Far left sensor
-const int irLeft1 = A1;   // Mid left sensor
-const int irCenter = A2;  // Center sensor
-const int irRight1 = A3;  // Mid right sensor
-const int irRight2 = A4;  // Far right sensor
+const int irLeft2 = A0;   // far left
+const int irLeft1 = A1;   // left
+const int irCenter = A2;  // center
+const int irRight1 = A3;  // right
+const int irRight2 = A4;  // far right
 
 // Ultrasonic sensor pins
 
-int Left_trig = 7;  // Left ultrasonic trigger
-int Left_echo = 8;  // Left ultrasonic echo
+int Left_trig = 7;
+int Left_echo = 8;
 
-int Right_trig = 12;  // Right ultrasonic trigger
-int Right_echo = 13;  // Right ultrasonic echo
+int Right_trig = 12;
+int Right_echo = 13;
 
-// Motor Driver L298N
+// L298N motor driver pins
 
-const int motorRightIN1 = 9;   // Right motor direction pin 1 (PWM)
-const int motorRightIN2 = 10;  // Right motor direction pin 2 (PWM)
-const int motorRightENA = 11;  // Right motor speed control (PWM)
+const int motorRightIN1 = 9;
+const int motorRightIN2 = 10;
+const int motorRightENA = 11;  // right motor speed
 
-const int motorLeftIN3 = 5;  // Left motor direction pin 3 (PWM)
-const int motorLeftIN4 = 6;  // Left motor direction pin 4 (PWM)
-const int motorLeftENB = 3;  // Left motor speed control (PWM)
+const int motorLeftIN3 = 5;
+const int motorLeftIN4 = 6;
+const int motorLeftENB = 3;  // left motor speed
 
 
 
-// ========== CONFIGURATION VARIABLES ==========
-// Speed settings (0-255 range)
-int baseSpeed = 180;    // Base speed for straight line
-int maxSpeed = 255;     // Maximum speed
-int minSpeed = 100;     // Minimum speed for turns
-int tunnelSpeed = 150;  // Speed inside tunnel
+// Speeds (0 to 255)
+int baseSpeed = 180;    // normal speed on the line
+int maxSpeed = 255;
+int minSpeed = 100;     // slowest a wheel can go, also used when searching for the line
+int tunnelSpeed = 150;
 
-// PID tuning parameters
-float kp = 25.0;  // Proportional gain
-float ki = 0.0;   // Integral gain
-float kd = 15.0;  // Derivative gain
+// PID gains
+float kp = 25.0;
+float ki = 0.0;   // not used for now
+float kd = 15.0;
 
-// ========== VARIABLES FOR PID ==========
-float lastError = 0;      // Previous error for derivative calculation
-float integralError = 0;  // Accumulated error for integral term
-
+// PID memory
+float lastError = 0;
+float integralError = 0;
 
 
 
 
-// ========== STATE VARIABLE ==========
 
-// 0 = line following, 1 = tunnel navigation, 2 = line reacquisition
+// State of the car
+
+// 0 = line following, 1 = tunnel, 2 = looking for the line after the tunnel
 
 int currentState = 0;
 
 
-// ========== MAIN CODE ==========
+// Main code
 
 void setup() {
   // put your setup code here, to run once:
-  // Initialize serial communication for debugging
   Serial.begin(9600);
 
-  // Configure motor pins as outputs
   pinMode(motorRightIN1, OUTPUT);
   pinMode(motorRightIN2, OUTPUT);
   pinMode(motorLeftIN3, OUTPUT);
@@ -68,15 +65,14 @@ void setup() {
   pinMode(motorRightENA, OUTPUT);
   pinMode(motorLeftENB, OUTPUT);
 
-  // Configure ultrasonic sensor pins
   pinMode(Left_trig, OUTPUT);
   pinMode(Left_echo, INPUT);
   pinMode(Right_trig, OUTPUT);
   pinMode(Right_echo, INPUT);
 
-  // IR sensors are analog inputs (default mode, no pinMode needed)
+  // IR pins are analog so they don't need pinMode
 
-  // Initial motor state - stopped
+  // start with the motors off
   digitalWrite(motorRightIN1, LOW);
   digitalWrite(motorRightIN2, LOW);
   digitalWrite(motorLeftIN3, LOW);
@@ -89,331 +85,278 @@ void loop() {
   // put your main code here, to run repeatedly:
 
 
-  // State machine - run appropriate mode based on current state
-
   if (currentState == 0) {
-    // State 0: Line Following Mode
     lineFollowingMode();
-    checkForTunnel();  // Continuously check if entering tunnel
+    checkForTunnel();
   } else if (currentState == 1) {
-    // State 1: Tunnel Navigation Mode
     tunnelNavigationMode();
-    checkForTunnelExit();  // Continuously check if exiting tunnel
+    checkForTunnelExit();
   } else if (currentState == 2) {
-    // State 2: Line Reacquisition Mode
     lineReacquisitionMode();
   }
 }
 
-// ========== MOTOR CONTROL FUNCTIONS ==========
+// Motors
 
-// Set individual motor speeds (-255 to +255)
-// Positive = forward, Negative = backward
+// speed goes from -255 to 255, minus means backwards
 void setMotorSpeeds(int leftSpeed, int rightSpeed) {
 
-  // ===== LEFT MOTOR CONTROL =====
+  // left motor
   if (leftSpeed >= 0) {
-    // Forward direction
-    digitalWrite(motorLeftIN3, HIGH);      // Direction pin: Forward
-    digitalWrite(motorLeftIN4, LOW);       // Direction pin: Forward
-    analogWrite(motorLeftENB, leftSpeed);  // Speed control via PWM
+    digitalWrite(motorLeftIN3, HIGH);
+    digitalWrite(motorLeftIN4, LOW);
+    analogWrite(motorLeftENB, leftSpeed);
   } else {
-    // Backward direction
-    digitalWrite(motorLeftIN3, LOW);        // Direction pin: Backward
-    digitalWrite(motorLeftIN4, HIGH);       // Direction pin: Backward
-    analogWrite(motorLeftENB, -leftSpeed);  // Speed control (make positive)
+    digitalWrite(motorLeftIN3, LOW);
+    digitalWrite(motorLeftIN4, HIGH);
+    analogWrite(motorLeftENB, -leftSpeed);  // PWM can't be negative
   }
 
-  // ===== RIGHT MOTOR CONTROL =====
+  // right motor
   if (rightSpeed >= 0) {
-    // Forward direction
-    digitalWrite(motorRightIN1, HIGH);       // Direction pin: Forward
-    digitalWrite(motorRightIN2, LOW);        // Direction pin: Forward
-    analogWrite(motorRightENA, rightSpeed);  // Speed control via PWM
+    digitalWrite(motorRightIN1, HIGH);
+    digitalWrite(motorRightIN2, LOW);
+    analogWrite(motorRightENA, rightSpeed);
   } else {
-    // Backward direction
-    digitalWrite(motorRightIN1, LOW);         // Direction pin: Backward
-    digitalWrite(motorRightIN2, HIGH);        // Direction pin: Backward
-    analogWrite(motorRightENA, -rightSpeed);  // Speed control (make positive)
+    digitalWrite(motorRightIN1, LOW);
+    digitalWrite(motorRightIN2, HIGH);
+    analogWrite(motorRightENA, -rightSpeed);
   }
 }
 
-// Stop both motors
 void stopMotors() {
-  // Set both motors to zero speed
   analogWrite(motorLeftENB, 0);
   analogWrite(motorRightENA, 0);
 
-  // Set direction pins to LOW (optional, for safety)
   digitalWrite(motorLeftIN3, LOW);
   digitalWrite(motorLeftIN4, LOW);
   digitalWrite(motorRightIN1, LOW);
   digitalWrite(motorRightIN2, LOW);
 }
 
-// Move forward at specified speed
 void moveForward(int speed) {
   setMotorSpeeds(speed, speed);
 }
 
-// Move backward at specified speed
 void moveBackward(int speed) {
   setMotorSpeeds(-speed, -speed);
 }
 
-// Turn in place - left
+// spin on the spot
 void turnLeft(int speed) {
-  setMotorSpeeds(-speed, speed);  // Left backward, right forward
+  setMotorSpeeds(-speed, speed);
 }
 
-// Turn in place - right
 void turnRight(int speed) {
-  setMotorSpeeds(speed, -speed);  // Left forward, right backward
+  setMotorSpeeds(speed, -speed);
 }
 
 
 
 
-// ========== IR SENSOR FUNCTIONS ==========
+// IR sensors
 
-// Read raw analog values from all 5 IR sensors
 void readIRSensors(int* sensorValues) {
-  sensorValues[0] = analogRead(irLeft2);   // Far left
-  sensorValues[1] = analogRead(irLeft1);   // left
-  sensorValues[2] = analogRead(irCenter);  // Center
-  sensorValues[3] = analogRead(irRight1);  // right
-  sensorValues[4] = analogRead(irRight2);  // Far right
+  sensorValues[0] = analogRead(irLeft2);
+  sensorValues[1] = analogRead(irLeft1);
+  sensorValues[2] = analogRead(irCenter);
+  sensorValues[3] = analogRead(irRight1);
+  sensorValues[4] = analogRead(irRight2);
 }
-// Check if line is detected by any sensor
-// Returns true if at least one sensor sees black line
+// true if any sensor is on the black line
 bool isLineDetected() {
   int sensors[5];
   readIRSensors(sensors);
 
-  // Check each sensor (lower value = darker/black line)
+  // black gives a low reading
   for (int i = 0; i < 5; i++) {
-    if (sensors[i] < 500) {  // Threshold: adjust based on testing
-      return true;           // Line found
+    if (sensors[i] < 500) {  // change 500 if the line is missed
+      return true;
     }
   }
-  return false;  // No line detected
+  return false;
 }
-// Calculate line position using weighted average
-// Returns: -2000 (far left) to +2000 (far right), 0 = centered
+// weighted average of the sensors
+// -2000 = line under far left sensor, 0 = middle, 2000 = far right
 int getLinePosition() {
   int sensors[5];
   readIRSensors(sensors);
-  // Weight for each sensor position
   int weights[5] = { -2000, -1000, 0, 1000, 2000 };
 
   long weightedSum = 0;
   long totalValue = 0;
-  // Invert readings (higher value = more black detected)
   for (int i = 0; i < 5; i++) {
-    int invertedValue = 1023 - sensors[i];  // Invert so black = high
+    int invertedValue = 1023 - sensors[i];  // flip it so black is high
     weightedSum += (long)invertedValue * weights[i];
     totalValue += invertedValue;
   }
-  // Avoid division by zero
-  if (totalValue == 0) return 0;
+  if (totalValue == 0) return 0;  // don't divide by 0
 
-  // Calculate position
   return weightedSum / totalValue;
 }
-// ========== ULTRASONIC SENSOR FUNCTIONS ==========
+// Ultrasonic sensors
 
-// Measure distance using ultrasonic sensor
-// Returns distance in centimeters
+// distance in cm
 float getDistance(int trigPin, int echoPin) {
-  // Send ultrasonic pulse
   digitalWrite(trigPin, LOW);
   delayMicroseconds(2);
   digitalWrite(trigPin, HIGH);
   delayMicroseconds(10);
   digitalWrite(trigPin, LOW);
 
-  // Measure echo pulse duration (timeout after 30ms)
+  // give up after 30 ms
   long duration = pulseIn(echoPin, HIGH, 30000);
 
-  // Calculate distance
-  // Speed of sound = 343 m/s = 0.0343 cm/µs
-  // Divide by 2 because sound travels to object and back
+  // sound moves 0.0343 cm per us, and it goes there and back so divide by 2
   float distance = duration * 0.0343 / 2;
 
-  // Return 999 if no echo (no obstacle detected)
+  // no echo means nothing in range
   if (duration == 0) return 999.0;
 
   return distance;
 }
-// Get distance from left wall
 float getLeftDistance() {
   return getDistance(Left_trig, Left_echo);
 }
-// Get distance from right wall
 float getRightDistance() {
   return getDistance(Right_trig, Right_echo);
 }
-// ========== PID CONTROL FUNCTION ==========
-// Calculate PID correction based on error
-// Error: negative = line is left, positive = line is right
+// PID
+
+// error < 0 means the line is to the left, error > 0 means it is to the right
 int calculatePID(float error) {
-  // P - Proportional: responds to current error
   float proportional = error * kp;
 
-  // I - Integral: accumulates error over time (corrects persistent drift)
   integralError += error;
-  // Prevent integral windup (limit accumulation)
-  integralError = constrain(integralError, -1000, 1000);
+  integralError = constrain(integralError, -1000, 1000);  // stop it growing forever
   float integral = integralError * ki;
 
-  // D - Derivative: responds to rate of change (reduces oscillation)
   float derivative = (error - lastError) * kd;
   lastError = error;
 
-  // Total correction = sum of all three terms
   float correction = proportional + integral + derivative;
 
-  // Scale down and limit to motor range so it fits in an int
+  // the raw number can be too big for an int on the Nano,
+  // so scale it down and keep it in the motor range first
   return (int)constrain(correction / 100.0, -255.0, 255.0);
 }
-// ========== LINE FOLLOWING MODE ==========
+// Line following
+
 void lineFollowingMode() {
-  // Get current position of line (-2000 to +2000)
   int position = getLinePosition();
 
-  // Calculate PID correction
   int correction = calculatePID(position);
 
-  // Adjust motor speeds based on correction
-  // If line is right (+correction), slow right motor to turn right
-  // If line is left (-correction), slow left motor to turn left
+  // line on the right: left wheel faster, right wheel slower, so it turns right
   int leftSpeed = baseSpeed + correction;
   int rightSpeed = baseSpeed - correction;
 
-  // Keep speeds within valid range
   leftSpeed = constrain(leftSpeed, minSpeed, maxSpeed);
   rightSpeed = constrain(rightSpeed, minSpeed, maxSpeed);
 
-  // Apply calculated speeds to motors
   setMotorSpeeds(leftSpeed, rightSpeed);
 }
-// ========== TUNNEL DETECTION ==========
-// Track when line was last seen
+// Tunnel check
+
 unsigned long lastLineSeenTime = 0;
 void checkForTunnel() {
-  // Update last line seen time
   if (isLineDetected()) {
     lastLineSeenTime = millis();
-    return;  // Line is seen, no need to check for walls
+    return;  // still on the line, no need to check walls
   }
 
-  // Only check for walls if line has been lost for more than 300ms
+  // a short gap in the line is not a tunnel
   if (millis() - lastLineSeenTime <= 300) {
     return;
   }
 
-  // Get distances from both walls
+  // only read the ultrasonics now because they are slow
   float leftDist = getLeftDistance();
   float rightDist = getRightDistance();
 
-  // Check if both walls are detected (close proximity)
   bool bothWallsDetected = (leftDist < 30 && rightDist < 30);
 
-  // Enter tunnel mode if walls are detected and line is lost
   if (bothWallsDetected) {
-    // Switch to tunnel navigation
-    currentState = 1;  // 1 = tunnel mode
+    currentState = 1;
 
-    // Reset PID variables for tunnel navigation
+    // clear the old line errors
     lastError = 0;
     integralError = 0;
 
     Serial.println("TUNNEL DETECTED - Switching to wall following");
   }
 }
-// ========== TUNNEL NAVIGATION MODE ==========
+// Inside the tunnel
 
 void tunnelNavigationMode() {
-  // Get distances from both walls
   float leftDist = getLeftDistance();
   float rightDist = getRightDistance();
 
-  // Cap distances at 30 cm (no echo returns 999)
+  // no echo gives 999, so cap it at 30
   if (leftDist > 30) leftDist = 30;
   if (rightDist > 30) rightDist = 30;
 
-  // Calculate centering error
-  // Positive error = too close to left wall (need to go right)
-  // Negative error = too close to right wall (need to go left)
+  // error > 0 means we are closer to the left wall, so turn right
+  // error < 0 means we are closer to the right wall, so turn left
   float error = rightDist - leftDist;
 
-  // Use PID to calculate correction for centering
-  int correction = calculatePID(error * 100);  // Scale error for PID
+  int correction = calculatePID(error * 100);  // times 100 so it is on the same scale as the line
 
-  // Adjust motor speeds to stay centered between walls
   int leftSpeed = tunnelSpeed + correction;
   int rightSpeed = tunnelSpeed - correction;
 
-  // Constrain speeds to safe range
   leftSpeed = constrain(leftSpeed, minSpeed, maxSpeed);
   rightSpeed = constrain(rightSpeed, minSpeed, maxSpeed);
 
-  // Apply speeds to motors
   setMotorSpeeds(leftSpeed, rightSpeed);
 }
-// ========== TUNNEL EXIT DETECTION ==========
-// Track when the line search started
+// Tunnel exit
+
 unsigned long searchStartTime = 0;
 
 void checkForTunnelExit() {
-  // Get distances from both walls
   float leftDist = getLeftDistance();
   float rightDist = getRightDistance();
 
-  // Tunnel exit detected when both walls disappear (far away)
+  // both walls gone means we are out
   bool wallsGone = (leftDist > 30 && rightDist > 30);
 
   if (wallsGone) {
-    // Switch to line reacquisition mode
-    currentState = 2;  // 2 = line reacquisition
+    currentState = 2;
 
-    // Reset PID for line following
     lastError = 0;
     integralError = 0;
 
-    // Start the search timer
+    // start the 3 second search from now
     searchStartTime = millis();
 
     Serial.println("TUNNEL EXIT - Searching for line");
   }
 }
-// ========== LINE REACQUISITION MODE ==========
+// Finding the line again
 
 void lineReacquisitionMode() {
-  // Check if line is found
   if (isLineDetected()) {
-    // Line found! Switch back to line following
-    currentState = 0;  // 0 = line following
+    currentState = 0;
 
-    // Reset PID variables
     lastError = 0;
     integralError = 0;
 
-    // Update last line seen time
+    // so checkForTunnel doesn't think the line was lost
     lastLineSeenTime = millis();
 
     Serial.println("LINE FOUND - Resuming line following");
-    return;  // Exit function
+    return;
   }
 
-  // Line not found yet - move forward slowly to search
+  // drive forward slowly until a sensor sees the line
   moveForward(minSpeed);
 
-  // Safety timeout: stop if line not found after 3 seconds
+  // give up after 3 seconds
   if (millis() - searchStartTime > 3000) {
     stopMotors();
     Serial.println("ERROR: Line not found after tunnel exit!");
     while (1)
-      ;  // Stop program - manual intervention needed
+      ;  // stop here until someone resets the board
   }
 }
